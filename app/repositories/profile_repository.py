@@ -26,6 +26,7 @@ class ProfileRepository:
         name: str,
         username: str | None = None,
         profile_image_url: str | None = None,
+        secondary_phones: list | None = None,
     ):
         """create users profile"""
         existing = await self.profiles.find_one({"user_id": user_id})
@@ -46,6 +47,9 @@ class ProfileRepository:
             "profile_image_url": profile_image_url,
             "user_id": user_id,
         }
+
+        if secondary_phones is not None:
+            profile_data["secondary_phones"] = secondary_phones
 
         result = await self.profiles.insert_one(profile_data)
         profile_data["_id"] = result.inserted_id
@@ -74,10 +78,9 @@ class ProfileRepository:
 
         if username is not None:
             # Check if username is already taken by another user
-            existing = await self.profiles.find_one({
-                "username": username,
-                "user_id": {"$ne": user_id}
-            })
+            existing = await self.profiles.find_one(
+                {"username": username, "user_id": {"$ne": user_id}}
+            )
             if existing:
                 raise ValueError("Username is already taken")
             update_data["username"] = username
@@ -93,11 +96,9 @@ class ProfileRepository:
 
         if update_data:
             from datetime import datetime, timezone
+
             update_data["updated_at"] = datetime.now(timezone.utc)
 
-            await self.profiles.update_one(
-                {"user_id": user_id},
-                {"$set": update_data}
-            )
+            await self.profiles.update_one({"user_id": user_id}, {"$set": update_data})
 
         return await self.get_user_profile(user_id)

@@ -1,15 +1,13 @@
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.repositories.auth_repository import AuthRepository
 from app.repositories.profile_repository import ProfileRepository
 from app.repositories.sessions_repository import SessionsRepository
-from app.routes import admin_routes, auth_routes, profile_routes, sessions_routes
-
-load_dotenv()  # Load environment variables from .env file
+from app.routes import (admin_routes, auth_routes, profile_routes,
+                        sessions_routes)
 
 
 @asynccontextmanager
@@ -37,6 +35,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 # Include routers
 app.include_router(auth_routes.router)
