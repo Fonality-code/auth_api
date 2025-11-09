@@ -187,3 +187,10 @@ class AdminUserUpdate(BaseModel):
     email_verified: Optional[bool] = None
     phone_verified: Optional[bool] = None
     is_suspended: Optional[bool] = None
+
+
+class PublicKeyResponse(BaseModel):
+    """Response schema for public key endpoint"""
+    public_key: str = Field(..., description="RSA public key in PEM format")
+    kid: str = Field(..., description="Key ID for key rotation")
+    algorithm: str = Field(..., description="JWT algorithm used (e.g., RS256)")

@@ -343,3 +343,13 @@ async def get_me(
     user, _ = user_session
     active_sessions = await sessions_repo.count_active_sessions(str(user.id))
     return utils.user_model_to_response(user, active_sessions)
+
+
+@router.get("/public-key", response_model=schemas.PublicKeyResponse)
+async def get_public_key():
+    """Get the public key for JWT token verification by gateway services"""
+    return schemas.PublicKeyResponse(
+        public_key=config.JWT_PUBLIC_KEY,
+        kid=config.JWT_KID,
+        algorithm=config.JWT_ALGORITHM
+    )

@@ -1,6 +1,6 @@
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import List, Optional
 
 import bcrypt
 from bson import ObjectId
@@ -36,7 +36,9 @@ class AuthRepository:
         """Verify a password against its hash"""
         return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
 
-    async def create_user_with_email(self, email: str, password: str) -> UserModel:
+    async def create_user_with_email(
+        self, email: str, password: str, roles: List[str] = ["user"]
+    ) -> UserModel:
         """Create a new user with email"""
         # Check if email already exists
         existing = await self.users.find_one({"email": email})
@@ -47,7 +49,7 @@ class AuthRepository:
             "email": email,
             "email_verified": False,
             "password_hash": self.hash_password(password),
-            "roles": ["user"],
+            "roles": roles,
             "is_suspended": False,
             "created_at": datetime.now(timezone.utc),
         }
@@ -61,6 +63,7 @@ class AuthRepository:
         phone_number: str,
         password: str,
         country_code: str = config.DEFAULT_COUNTRY_CODE,
+        roles: List[str] = ["user"],
     ) -> UserModel:
         """Create a new user with phone number"""
         # Check if phone already exists
@@ -73,7 +76,7 @@ class AuthRepository:
             "phone_verified": False,
             "country_code": country_code,
             "password_hash": self.hash_password(password),
-            "roles": ["user"],
+            "roles": roles,
             "is_suspended": False,
             "created_at": datetime.now(timezone.utc),
         }
