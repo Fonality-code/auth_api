@@ -1,0 +1,18 @@
+[project]
+name = "auth"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.104.0",
+  "uvicorn[standard]>=0.24.0",
+  "motor>=3.3.0", # Async MongoDB driver
+  "pydantic>=2.5.0",
+  "pydantic[email]>=2.5.0",
+  "pyjwt>=2.8.0",
+  "bcrypt>=4.1.0",
+  "python-multipart>=0.0.6",
+  "cryptography>=41.0.3",
+  "python-dotenv>=1.2.1",
+]

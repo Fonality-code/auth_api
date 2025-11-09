@@ -1,0 +1,967 @@
+openapi: 3.0.3
+info:
+  title: Auth Service
+  version: 2.0.0
+  description: |-
+    Production-ready OAuth2 + JWT (RS256) Authentication Service with session revocation, refresh token rotation, HTTP-only cookies, and JWKS public key endpoint.
+
+    - Asymmetric signing (private key in Auth, public key in Gateway)
+    - Session tracking in MongoDB for instant logout/revocation
+    - Refresh tokens in HttpOnly Secure SameSite=Strict cookies
+    - Full OpenAPI with examples and security schemes
+  contact:
+    name: Security Team
+    email: security@company.com
+  license:
+    name: Proprietary
+    url: https://company.com/license
+servers:
+  - url: https://api.company.com
+    description: Production
+  - url: https://auth.internal.company.com
+    description: Internal (for Gateway)
+tags:
+  - name: auth
+    description: Authentication, Verification & Token Management
+  - name: sessions
+    description: Active Session Management
+  - name: keys
+    description: Cryptographic Key Distribution (Gateway only)
+  - name: profile
+    description: User Profile Data (can be split into new service)
+  - name: admin
+    description: Admin-only User Management
+paths:
+  /register-email:
+    post:
+      tags:
+        - auth
+      summary: Register a new user with email
+      operationId: register_user_email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreateEmail"
+            example:
+              email: john@example.com
+              password: MySup3rStr0ngP@ssw0rd123!
+      responses:
+        "201":
+          description: User created successfully. Verification required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+              example:
+                user_id: 67a9f1c2e8b7c4d9a1b2c3e4
+                username: null
+                email: john@example.com
+                email_verified: false
+                phone_number: null
+                phone_verified: false
+                is_suspended: false
+                roles:
+                  - user
+                created_at: "2025-11-08T10:23:41.123Z"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /register-phone:
+    post:
+      tags:
+        - auth
+      summary: Register a new user with phone
+      operationId: register_user_phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreatePhone"
+            example:
+              phone_number: "+15551234567"
+              password: MySup3rStr0ngP@ssw0rd123!
+      responses:
+        "201":
+          description: User created successfully. Verification required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+              example:
+                user_id: 67a9f1c2e8b7c4d9a1b2c3e5
+                username: null
+                email: null
+                email_verified: false
+                phone_number: "+15551234567"
+                phone_verified: false
+                is_suspended: false
+                roles:
+                  - user
+                created_at: "2025-11-08T10:25:01.456Z"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /login:
+    post:
+      tags:
+        - auth
+      summary: Login and issue tokens
+      operationId: login_user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              identifier: john@example.com
+              password: MySup3rStr0ngP@ssw0rd123!
+      responses:
+        "200":
+          description: Login successful – access token + refresh cookie
+          headers:
+            Set-Cookie:
+              description: HTTP-only refresh token
+              schema:
+                type: string
+                example: refresh_token=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Secure; SameSite=Strict; Path=/auth/refresh; Expires=Sat, 15 Nov 2025 10:23:41 GMT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+              example:
+                access_token: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjUtMTEifQ...
+                token_type: bearer
+                expires_in: 900
+                user:
+                  user_id: 67a9f1c2e8b7c4d9a1b2c3e4
+                  username: johndoe
+                  email: john@example.com
+                  email_verified: true
+                  phone_number: "+15551234567"
+                  phone_verified: true
+                  is_suspended: false
+                  roles:
+                    - user
+                    - admin
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /send-verification-email:
+    post:
+      tags:
+        - auth
+      summary: Request email verification code
+      operationId: send_email_code
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Verification code sent
+          content:
+            application/json:
+              example:
+                message: A 6-digit verification code has been sent to your email.
+        "400":
+          description: Email is already verified or user has no email.
+  /verify-email:
+    post:
+      tags:
+        - auth
+      summary: Verify email with 6-digit code
+      operationId: verify_email
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificationCodeSubmit"
+      responses:
+        "200":
+          description: Email verified successfully
+          content:
+            application/json:
+              example:
+                message: Email verified successfully.
+        "400":
+          $ref: "#/components/responses/InvalidCode"
+  /send-verification-phone:
+    post:
+      tags:
+        - auth
+      summary: Request phone verification code
+      operationId: send_phone_code
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Verification code sent
+          content:
+            application/json:
+              example:
+                message: A 6-digit verification code has been sent to your phone.
+        "400":
+          description: Phone is already verified or user has no phone.
+  /verify-phone:
+    post:
+      tags:
+        - auth
+      summary: Verify phone with 6-digit code
+      operationId: verify_phone
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificationCodeSubmit"
+      responses:
+        "200":
+          description: Phone verified successfully
+          content:
+            application/json:
+              example:
+                message: Phone verified successfully.
+        "400":
+          $ref: "#/components/responses/InvalidCode"
+  /refresh:
+    post:
+      tags:
+        - auth
+      summary: Refresh access token
+      operationId: refresh_token
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: New access token issued
+          headers:
+            Set-Cookie:
+              description: Rotated refresh token (if rotation enabled)
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponseMinimal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /logout:
+    post:
+      tags:
+        - auth
+      summary: Logout current session
+      operationId: logout
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                logout_all:
+                  type: boolean
+                  default: false
+            example:
+              logout_all: false
+      responses:
+        "200":
+          description: Logged out
+          headers:
+            Set-Cookie:
+              description: Clear refresh cookie
+              schema:
+                type: string
+                example: refresh_token=; HttpOnly; Secure; SameSite=Strict; Path=/auth/refresh; Expires=Thu, 01 Jan 1970 00:00:00 GMT
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  revoked_sessions:
+                    type: integer
+                example:
+                  message: Logged out successfully
+                  revoked_sessions: 1
+  /logout-all:
+    post:
+      tags:
+        - auth
+      summary: Logout from all devices
+      operationId: logout_all
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All sessions revoked
+          content:
+            application/json:
+              example:
+                message: All sessions revoked
+                revoked_count: 12
+  /me:
+    get:
+      tags:
+        - auth
+      summary: Get current user (auth info)
+      operationId: get_me_auth
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user's authentication and identity data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+  /sessions:
+    get:
+      tags:
+        - sessions
+      summary: List active sessions
+      operationId: list_sessions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SessionInfo"
+  /sessions/{session_id}:
+    delete:
+      tags:
+        - sessions
+      summary: Revoke specific session
+      operationId: revoke_session
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session revoked
+          content:
+            application/json:
+              example:
+                message: Session revoked
+  /public-key:
+    get:
+      tags:
+        - keys
+      summary: JWKS – Public key for Gateway
+      operationId: get_jwks
+      responses:
+        "200":
+          description: JSON Web Key Set
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, max-age=3600
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JWKS"
+              example:
+                keys:
+                  - kty: RSA
+                    use: sig
+                    kid: 2025-11
+                    alg: RS256
+                    "n": p4xIn...
+                    e: AQAB
+  /profile/me:
+    get:
+      tags:
+        - profile
+      summary: Get current user profile
+      operationId: get_me_profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User profile data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+              example:
+                user_id: 67a9f1c2e8b7c4d9a1b2c3e4
+                name: John Doe
+                profile_image_url: https://cdn.example.com/images/profile.png
+                secondary_phones:
+                  - number: "+15558889999"
+                    verified: true
+                    platforms:
+                      - whatsapp
+                      - telegram
+                  - number: "+442079460000"
+                    verified: false
+                    platforms: []
+    put:
+      tags:
+        - profile
+      summary: Update current user profile
+      operationId: update_me_profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+            example:
+              username: johndoe_new
+              name: John A. Doe
+              profile_image_url: https://cdn.example.com/images/new_profile.png
+              secondary_phones:
+                - number: "+15558889999"
+                  verified: true
+                  platforms:
+                    - whatsapp
+                    - telegram
+      responses:
+        "200":
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /admin/users:
+    get:
+      tags:
+        - admin
+      summary: List and filter users
+      operationId: list_users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: email
+          in: query
+          schema:
+            type: string
+          description: Filter by email address
+        - name: phone
+          in: query
+          schema:
+            type: string
+          description: Filter by main phone number
+        - name: username
+          in: query
+          schema:
+            type: string
+          description: Filter by username
+        - name: role
+          in: query
+          schema:
+            type: string
+          description: Filter by role (e.g., 'admin', 'user')
+        - name: is_suspended
+          in: query
+          schema:
+            type: boolean
+          description: Filter by suspension status
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+          description: Pagination limit
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: Pagination offset
+      responses:
+        "200":
+          description: A list of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/users/{user_id}:
+    get:
+      tags:
+        - admin
+      summary: Get user details by ID
+      operationId: get_user_by_id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - admin
+      summary: Update user's administrative details
+      operationId: admin_update_user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdate"
+            example:
+              roles:
+                - user
+                - editor
+              email_verified: true
+              is_suspended: false
+      responses:
+        "200":
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - admin
+      summary: Delete a user account
+      operationId: delete_user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: User deleted successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/users/{user_id}/suspend:
+    post:
+      tags:
+        - admin
+      summary: Suspend a user account
+      operationId: suspend_user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User suspended
+          content:
+            application/json:
+              example:
+                message: User suspended successfully.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/users/{user_id}/unsuspend:
+    post:
+      tags:
+        - admin
+      summary: Re-activate a suspended user account
+      operationId: unsuspend_user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User unsuspended
+          content:
+            application/json:
+              example:
+                message: User unsuspended successfully.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+  schemas:
+    UserCreateEmail:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+          description: Must contain uppercase, lowercase, digit, special char
+    UserCreatePhone:
+      type: object
+      required:
+        - phone_number
+        - password
+      properties:
+        phone_number:
+          type: string
+          description: Main phone number (e.g., E.164 format +15551234567)
+        password:
+          type: string
+          minLength: 12
+          description: Must contain uppercase, lowercase, digit, special char
+    LoginRequest:
+      type: object
+      required:
+        - identifier
+        - password
+      properties:
+        identifier:
+          type: string
+          description: email, username, or verified main phone number
+        password:
+          type: string
+          format: password
+    VerificationCodeSubmit:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+          example: "123456"
+          description: The 6-digit verification code.
+    UserResponse:
+      type: object
+      properties:
+        user_id:
+          type: string
+        username:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        email_verified:
+          type: boolean
+          default: false
+        phone_number:
+          type: string
+          nullable: true
+        phone_verified:
+          type: boolean
+          default: false
+        is_suspended:
+          type: boolean
+          default: false
+        roles:
+          type: array
+          items:
+            type: string
+          example:
+            - user
+        created_at:
+          type: string
+          format: date-time
+        last_login:
+          type: string
+          format: date-time
+          nullable: true
+        active_sessions:
+          type: integer
+    TokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum:
+            - bearer
+        expires_in:
+          type: integer
+          example: 900
+        user:
+          $ref: "#/components/schemas/UserResponse"
+    TokenResponseMinimal:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum:
+            - bearer
+        expires_in:
+          type: integer
+          example: 900
+    SessionInfo:
+      type: object
+      properties:
+        session_id:
+          type: string
+        device:
+          type: string
+        ip:
+          type: string
+        location:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        last_used:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    JWKS:
+      type: object
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            properties:
+              kty:
+                type: string
+              use:
+                type: string
+              kid:
+                type: string
+              alg:
+                type: string
+              "n":
+                type: string
+              e:
+                type: string
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+        code:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        request_id:
+          type: string
+    PhoneNumber:
+      type: object
+      properties:
+        number:
+          type: string
+        verified:
+          type: boolean
+          default: false
+        platforms:
+          type: array
+          items:
+            type: string
+            enum:
+              - whatsapp
+              - telegram
+          example:
+            - whatsapp
+    ProfileResponse:
+      type: object
+      properties:
+        user_id:
+          type: string
+          description: Link to the auth user ID
+        name:
+          type: string
+          nullable: true
+        profile_image_url:
+          type: string
+          format: uri
+          nullable: true
+        secondary_phones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhoneNumber"
+    ProfileUpdate:
+      type: object
+      description: Fields for updating a user profile. All are optional.
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: ^[a-zA-Z0-9_.-]+$
+          description: A unique username. Can often only be set once or changed infrequently.
+        name:
+          type: string
+          nullable: true
+        profile_image_url:
+          type: string
+          format: uri
+          nullable: true
+        secondary_phones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhoneNumber"
+          description: Pass the full list of secondary phones. Omitted phones will be removed.
+    AdminUserUpdate:
+      type: object
+      description: Fields for an admin to update a user.
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+          example:
+            - user
+            - editor
+        email_verified:
+          type: boolean
+        phone_verified:
+          type: boolean
+        is_suspended:
+          type: boolean
+  responses:
+    Unauthorized:
+      description: Invalid or revoked token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            detail: Invalid credentials
+            code: INVALID_CREDENTIALS
+            timestamp: "2025-11-08T10:23:41.123Z"
+            request_id: req_1a2b3c4d
+    Forbidden:
+      description: Admin privileges required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            detail: You do not have permission to perform this action
+            code: FORBIDDEN
+            timestamp: "2025-11-08T11:00:00.000Z"
+            request_id: req_5e6f7a8b
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: User already exists
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            detail: Email already registered
+            code: USER_EXISTS
+    TooManyRequests:
+      description: Rate limited
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            detail: Too many attempts
+            code: TOO_MANY_ATTEMPTS
+    InvalidCode:
+      description: Invalid or expired code
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            detail: Invalid or expired verification code
+            code: INVALID_CODE
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            detail: User not found
+            code: NOT_FOUND
+security:
+  - bearerAuth: []
