@@ -9,6 +9,7 @@ from app.repositories.auth_repository import AuthRepository
 from app.repositories.sessions_repository import SessionsRepository
 from app.security import (create_access_token, create_refresh_token,
                           decode_token)
+from app.services import email, sms
 
 router = APIRouter(prefix="", tags=["auth"])
 
@@ -132,12 +133,13 @@ async def send_verification_email(
         )
 
     code = await auth_repo.generate_email_verification_code(str(user.id))
+    if email.send_verification_email(code, user.email):
+        return {"message": "A 6-digit verification code has been sent to your email."}
 
-    # TODO: Send email with code using email service
-    # For now, just return success (in production, integrate with email service)
-    print(f"Email verification code for {user.email}: {code}")
-
-    return {"message": "A 6-digit verification code has been sent to your email."}
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Faild to send Verification code. try again later",
+    )
 
 
 @router.post("/verify-email")
@@ -180,11 +182,13 @@ async def send_verification_phone(
 
     code = await auth_repo.generate_phone_verification_code(str(user.id))
 
-    # TODO: Send SMS with code using SMS service
-    # For now, just return success (in production, integrate with SMS service)
-    print(f"Phone verification code for {user.phone_number}: {code}")
+    if sms.send_verification_phone(code, user.phone_number):
+        return {"message": "A 6-digit verification code has been sent to your phone."}
 
-    return {"message": "A 6-digit verification code has been sent to your phone."}
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Faild to send Verification code. try again later",
+    )
 
 
 @router.post("/verify-phone")
