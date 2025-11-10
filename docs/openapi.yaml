@@ -2,966 +2,1001 @@ openapi: 3.0.3
 info:
   title: Auth Service
   version: 2.0.0
-  description: |-
-    Production-ready OAuth2 + JWT (RS256) Authentication Service with session revocation, refresh token rotation, HTTP-only cookies, and JWKS public key endpoint.
-
-    - Asymmetric signing (private key in Auth, public key in Gateway)
-    - Session tracking in MongoDB for instant logout/revocation
-    - Refresh tokens in HttpOnly Secure SameSite=Strict cookies
-    - Full OpenAPI with examples and security schemes
-  contact:
-    name: Security Team
-    email: security@company.com
-  license:
-    name: Proprietary
-    url: https://company.com/license
-servers:
-  - url: https://api.company.com
-    description: Production
-  - url: https://auth.internal.company.com
-    description: Internal (for Gateway)
-tags:
-  - name: auth
-    description: Authentication, Verification & Token Management
-  - name: sessions
-    description: Active Session Management
-  - name: keys
-    description: Cryptographic Key Distribution (Gateway only)
-  - name: profile
-    description: User Profile Data (can be split into new service)
-  - name: admin
-    description: Admin-only User Management
 paths:
   /register-email:
     post:
       tags:
         - auth
-      summary: Register a new user with email
-      operationId: register_user_email
+      summary: Register Email
+      description: Register a new user with email
+      operationId: register_email_register_email_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UserCreateEmail"
-            example:
-              email: john@example.com
-              password: MySup3rStr0ngP@ssw0rd123!
+              $ref: '#/components/schemas/UserCreateEmail'
+        required: true
       responses:
-        "201":
-          description: User created successfully. Verification required.
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
-              example:
-                user_id: 67a9f1c2e8b7c4d9a1b2c3e4
-                username: null
-                email: john@example.com
-                email_verified: false
-                phone_number: null
-                phone_verified: false
-                is_suspended: false
-                roles:
-                  - user
-                created_at: "2025-11-08T10:23:41.123Z"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /register-phone:
     post:
       tags:
         - auth
-      summary: Register a new user with phone
-      operationId: register_user_phone
+      summary: Register Phone
+      description: Register a new user with phone number
+      operationId: register_phone_register_phone_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UserCreatePhone"
-            example:
-              phone_number: "+15551234567"
-              password: MySup3rStr0ngP@ssw0rd123!
+              $ref: '#/components/schemas/UserCreatePhone'
+        required: true
       responses:
-        "201":
-          description: User created successfully. Verification required.
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
-              example:
-                user_id: 67a9f1c2e8b7c4d9a1b2c3e5
-                username: null
-                email: null
-                email_verified: false
-                phone_number: "+15551234567"
-                phone_verified: false
-                is_suspended: false
-                roles:
-                  - user
-                created_at: "2025-11-08T10:25:01.456Z"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /login:
     post:
       tags:
         - auth
-      summary: Login and issue tokens
-      operationId: login_user
+      summary: Login
+      description: Login and issue tokens
+      operationId: login_login_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginRequest"
-            example:
-              identifier: john@example.com
-              password: MySup3rStr0ngP@ssw0rd123!
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
       responses:
-        "200":
-          description: Login successful – access token + refresh cookie
-          headers:
-            Set-Cookie:
-              description: HTTP-only refresh token
-              schema:
-                type: string
-                example: refresh_token=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Secure; SameSite=Strict; Path=/auth/refresh; Expires=Sat, 15 Nov 2025 10:23:41 GMT
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TokenResponse"
-              example:
-                access_token: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjUtMTEifQ...
-                token_type: bearer
-                expires_in: 900
-                user:
-                  user_id: 67a9f1c2e8b7c4d9a1b2c3e4
-                  username: johndoe
-                  email: john@example.com
-                  email_verified: true
-                  phone_number: "+15551234567"
-                  phone_verified: true
-                  is_suspended: false
-                  roles:
-                    - user
-                    - admin
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
+                $ref: '#/components/schemas/TokenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /send-verification-email:
     post:
       tags:
         - auth
-      summary: Request email verification code
-      operationId: send_email_code
-      security:
-        - bearerAuth: []
+      summary: Send Verification Email
+      description: Request email verification code
+      operationId: send_verification_email_send_verification_email_post
       responses:
-        "200":
-          description: Verification code sent
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: A 6-digit verification code has been sent to your email.
-        "400":
-          description: Email is already verified or user has no email.
+              schema: {}
+      security:
+        - HTTPBearer: []
   /verify-email:
     post:
       tags:
         - auth
-      summary: Verify email with 6-digit code
-      operationId: verify_email
-      security:
-        - bearerAuth: []
+      summary: Verify Email
+      description: Verify email with 6-digit code
+      operationId: verify_email_verify_email_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VerificationCodeSubmit"
+              $ref: '#/components/schemas/VerificationCodeSubmit'
+        required: true
       responses:
-        "200":
-          description: Email verified successfully
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: Email verified successfully.
-        "400":
-          $ref: "#/components/responses/InvalidCode"
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+        - HTTPBearer: []
   /send-verification-phone:
     post:
       tags:
         - auth
-      summary: Request phone verification code
-      operationId: send_phone_code
-      security:
-        - bearerAuth: []
+      summary: Send Verification Phone
+      description: Request phone verification code
+      operationId: send_verification_phone_send_verification_phone_post
       responses:
-        "200":
-          description: Verification code sent
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: A 6-digit verification code has been sent to your phone.
-        "400":
-          description: Phone is already verified or user has no phone.
+              schema: {}
+      security:
+        - HTTPBearer: []
   /verify-phone:
     post:
       tags:
         - auth
-      summary: Verify phone with 6-digit code
-      operationId: verify_phone
-      security:
-        - bearerAuth: []
+      summary: Verify Phone
+      description: Verify phone with 6-digit code
+      operationId: verify_phone_verify_phone_post
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/VerificationCodeSubmit"
+              $ref: '#/components/schemas/VerificationCodeSubmit'
+        required: true
       responses:
-        "200":
-          description: Phone verified successfully
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: Phone verified successfully.
-        "400":
-          $ref: "#/components/responses/InvalidCode"
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+        - HTTPBearer: []
   /refresh:
     post:
       tags:
         - auth
-      summary: Refresh access token
-      operationId: refresh_token
-      security:
-        - refreshCookie: []
+      summary: Refresh Token
+      description: Refresh access token using refresh token from cookie
+      operationId: refresh_token_refresh_post
       responses:
-        "200":
-          description: New access token issued
-          headers:
-            Set-Cookie:
-              description: Rotated refresh token (if rotation enabled)
-              schema:
-                type: string
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TokenResponseMinimal"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+                $ref: '#/components/schemas/TokenResponseMinimal'
   /logout:
     post:
       tags:
         - auth
-      summary: Logout current session
-      operationId: logout
-      security:
-        - bearerAuth: []
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                logout_all:
-                  type: boolean
-                  default: false
-            example:
-              logout_all: false
+      summary: Logout
+      description: Logout current session
+      operationId: logout_logout_post
       responses:
-        "200":
-          description: Logged out
-          headers:
-            Set-Cookie:
-              description: Clear refresh cookie
-              schema:
-                type: string
-                example: refresh_token=; HttpOnly; Secure; SameSite=Strict; Path=/auth/refresh; Expires=Thu, 01 Jan 1970 00:00:00 GMT
+        '200':
+          description: Successful Response
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                  revoked_sessions:
-                    type: integer
-                example:
-                  message: Logged out successfully
-                  revoked_sessions: 1
+              schema: {}
+      security:
+        - HTTPBearer: []
   /logout-all:
     post:
       tags:
         - auth
-      summary: Logout from all devices
-      operationId: logout_all
-      security:
-        - bearerAuth: []
+      summary: Logout All
+      description: Logout from all devices
+      operationId: logout_all_logout_all_post
       responses:
-        "200":
-          description: All sessions revoked
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: All sessions revoked
-                revoked_count: 12
+              schema: {}
+      security:
+        - HTTPBearer: []
   /me:
     get:
       tags:
         - auth
-      summary: Get current user (auth info)
-      operationId: get_me_auth
-      security:
-        - bearerAuth: []
+      summary: Get Me
+      description: Get current user authentication info
+      operationId: get_me_me_get
       responses:
-        "200":
-          description: Current user's authentication and identity data
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: '#/components/schemas/UserResponse'
+      security:
+        - HTTPBearer: []
+  /public-key:
+    get:
+      tags:
+        - auth
+      summary: Get Public Key
+      description: Get the public key for JWT token verification by gateway services
+      operationId: get_public_key_public_key_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicKeyResponse'
   /sessions:
     get:
       tags:
         - sessions
-      summary: List active sessions
-      operationId: list_sessions
-      security:
-        - bearerAuth: []
+      summary: List Sessions
+      description: List all active sessions for the current user
+      operationId: list_sessions_sessions_get
       responses:
-        "200":
-          description: Active sessions
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                type: array
                 items:
-                  $ref: "#/components/schemas/SessionInfo"
+                  $ref: '#/components/schemas/SessionInfo'
+                type: array
+                title: Response List Sessions Sessions Get
+      security:
+        - HTTPBearer: []
   /sessions/{session_id}:
     delete:
       tags:
         - sessions
-      summary: Revoke specific session
-      operationId: revoke_session
+      summary: Revoke Session
+      description: Revoke a specific session
+      operationId: revoke_session_sessions__session_id__delete
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: session_id
           in: path
           required: true
           schema:
             type: string
+            title: Session Id
       responses:
-        "200":
-          description: Session revoked
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: Session revoked
-  /public-key:
-    get:
-      tags:
-        - keys
-      summary: JWKS – Public key for Gateway
-      operationId: get_jwks
-      responses:
-        "200":
-          description: JSON Web Key Set
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                example: private, max-age=3600
+              schema: {}
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/JWKS"
-              example:
-                keys:
-                  - kty: RSA
-                    use: sig
-                    kid: 2025-11
-                    alg: RS256
-                    "n": p4xIn...
-                    e: AQAB
+                $ref: '#/components/schemas/HTTPValidationError'
   /profile/me:
     get:
       tags:
         - profile
-      summary: Get current user profile
-      operationId: get_me_profile
-      security:
-        - bearerAuth: []
+      summary: Get Me Profile
+      description: Get current user profile
+      operationId: get_me_profile_profile_me_get
       responses:
-        "200":
-          description: User profile data
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProfileResponse"
-              example:
-                user_id: 67a9f1c2e8b7c4d9a1b2c3e4
-                name: John Doe
-                profile_image_url: https://cdn.example.com/images/profile.png
-                secondary_phones:
-                  - number: "+15558889999"
-                    verified: true
-                    platforms:
-                      - whatsapp
-                      - telegram
-                  - number: "+442079460000"
-                    verified: false
-                    platforms: []
+                $ref: '#/components/schemas/ProfileResponse'
+      security:
+        - HTTPBearer: []
     put:
       tags:
         - profile
-      summary: Update current user profile
-      operationId: update_me_profile
-      security:
-        - bearerAuth: []
+      summary: Update Me Profile
+      description: Update current user profile
+      operationId: update_me_profile_profile_me_put
       requestBody:
-        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ProfileUpdate"
-            example:
-              username: johndoe_new
-              name: John A. Doe
-              profile_image_url: https://cdn.example.com/images/new_profile.png
-              secondary_phones:
-                - number: "+15558889999"
-                  verified: true
-                  platforms:
-                    - whatsapp
-                    - telegram
+              $ref: '#/components/schemas/ProfileUpdate'
+        required: true
       responses:
-        "200":
-          description: Profile updated successfully
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProfileResponse"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: '#/components/schemas/ProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+        - HTTPBearer: []
+    post:
+      tags:
+        - profile
+      summary: Create Me Profile
+      description: Create current user profile
+      operationId: create_me_profile_profile_me_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileCreate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+        - HTTPBearer: []
   /admin/users:
     get:
       tags:
         - admin
-      summary: List and filter users
-      operationId: list_users
+      summary: List Users
+      description: List and filter users
+      operationId: list_users_admin_users_get
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: email
           in: query
+          required: false
           schema:
             type: string
+            nullable: true
+            description: Filter by email address
+            title: Email
           description: Filter by email address
         - name: phone
           in: query
+          required: false
           schema:
             type: string
+            nullable: true
+            description: Filter by main phone number
+            title: Phone
           description: Filter by main phone number
         - name: username
           in: query
+          required: false
           schema:
             type: string
+            nullable: true
+            description: Filter by username
+            title: Username
           description: Filter by username
         - name: role
           in: query
+          required: false
           schema:
             type: string
+            nullable: true
+            description: Filter by role (e.g., 'admin', 'user')
+            title: Role
           description: Filter by role (e.g., 'admin', 'user')
         - name: is_suspended
           in: query
+          required: false
           schema:
             type: boolean
+            nullable: true
+            description: Filter by suspension status
+            title: Is Suspended
           description: Filter by suspension status
         - name: limit
           in: query
+          required: false
           schema:
             type: integer
+            description: Pagination limit
             default: 20
+            title: Limit
           description: Pagination limit
         - name: offset
           in: query
+          required: false
           schema:
             type: integer
+            description: Pagination offset
             default: 0
+            title: Offset
           description: Pagination offset
       responses:
-        "200":
-          description: A list of users
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/UserResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+                  $ref: '#/components/schemas/UserResponse'
+                title: Response List Users Admin Users Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /admin/users/{user_id}:
     get:
       tags:
         - admin
-      summary: Get user details by ID
-      operationId: get_user_by_id
+      summary: Get User By Id
+      description: Get user details by ID
+      operationId: get_user_by_id_admin_users__user_id__get
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: user_id
           in: path
           required: true
           schema:
             type: string
+            title: User Id
       responses:
-        "200":
-          description: User details
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     put:
       tags:
         - admin
-      summary: Update user's administrative details
-      operationId: admin_update_user
+      summary: Admin Update User
+      description: Update user's administrative details
+      operationId: admin_update_user_admin_users__user_id__put
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: user_id
           in: path
           required: true
           schema:
             type: string
+            title: User Id
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AdminUserUpdate"
-            example:
-              roles:
-                - user
-                - editor
-              email_verified: true
-              is_suspended: false
+              $ref: '#/components/schemas/AdminUserUpdate'
       responses:
-        "200":
-          description: User updated
+        '200':
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/UserResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     delete:
       tags:
         - admin
-      summary: Delete a user account
-      operationId: delete_user
+      summary: Delete User
+      description: Delete a user account
+      operationId: delete_user_admin_users__user_id__delete
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: user_id
           in: path
           required: true
           schema:
             type: string
+            title: User Id
       responses:
-        "204":
-          description: User deleted successfully
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /admin/users/{user_id}/suspend:
     post:
       tags:
         - admin
-      summary: Suspend a user account
-      operationId: suspend_user
+      summary: Suspend User
+      description: Suspend a user account
+      operationId: suspend_user_admin_users__user_id__suspend_post
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: user_id
           in: path
           required: true
           schema:
             type: string
+            title: User Id
       responses:
-        "200":
-          description: User suspended
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: User suspended successfully.
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /admin/users/{user_id}/unsuspend:
     post:
       tags:
         - admin
-      summary: Re-activate a suspended user account
-      operationId: unsuspend_user
+      summary: Unsuspend User
+      description: Re-activate a suspended user account
+      operationId: unsuspend_user_admin_users__user_id__unsuspend_post
       security:
-        - bearerAuth: []
+        - HTTPBearer: []
       parameters:
         - name: user_id
           in: path
           required: true
           schema:
             type: string
+            title: User Id
       responses:
-        "200":
-          description: User unsuspended
+        '200':
+          description: Successful Response
           content:
             application/json:
-              example:
-                message: User unsuspended successfully.
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /health:
+    get:
+      summary: Health Check
+      operationId: health_check_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
 components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-    refreshCookie:
-      type: apiKey
-      in: cookie
-      name: refresh_token
   schemas:
-    UserCreateEmail:
-      type: object
-      required:
-        - email
-        - password
-      properties:
-        email:
-          type: string
-          format: email
-        password:
-          type: string
-          minLength: 12
-          description: Must contain uppercase, lowercase, digit, special char
-    UserCreatePhone:
-      type: object
-      required:
-        - phone_number
-        - password
-      properties:
-        phone_number:
-          type: string
-          description: Main phone number (e.g., E.164 format +15551234567)
-        password:
-          type: string
-          minLength: 12
-          description: Must contain uppercase, lowercase, digit, special char
-    LoginRequest:
-      type: object
-      required:
-        - identifier
-        - password
-      properties:
-        identifier:
-          type: string
-          description: email, username, or verified main phone number
-        password:
-          type: string
-          format: password
-    VerificationCodeSubmit:
-      type: object
-      required:
-        - code
-      properties:
-        code:
-          type: string
-          pattern: ^\d{6}$
-          example: "123456"
-          description: The 6-digit verification code.
-    UserResponse:
-      type: object
-      properties:
-        user_id:
-          type: string
-        username:
-          type: string
-          nullable: true
-        email:
-          type: string
-          format: email
-          nullable: true
-        email_verified:
-          type: boolean
-          default: false
-        phone_number:
-          type: string
-          nullable: true
-        phone_verified:
-          type: boolean
-          default: false
-        is_suspended:
-          type: boolean
-          default: false
-        roles:
-          type: array
-          items:
-            type: string
-          example:
-            - user
-        created_at:
-          type: string
-          format: date-time
-        last_login:
-          type: string
-          format: date-time
-          nullable: true
-        active_sessions:
-          type: integer
-    TokenResponse:
-      type: object
-      properties:
-        access_token:
-          type: string
-        token_type:
-          type: string
-          enum:
-            - bearer
-        expires_in:
-          type: integer
-          example: 900
-        user:
-          $ref: "#/components/schemas/UserResponse"
-    TokenResponseMinimal:
-      type: object
-      properties:
-        access_token:
-          type: string
-        token_type:
-          type: string
-          enum:
-            - bearer
-        expires_in:
-          type: integer
-          example: 900
-    SessionInfo:
-      type: object
-      properties:
-        session_id:
-          type: string
-        device:
-          type: string
-        ip:
-          type: string
-        location:
-          type: string
-          nullable: true
-        created_at:
-          type: string
-          format: date-time
-        last_used:
-          type: string
-          format: date-time
-        current:
-          type: boolean
-    JWKS:
-      type: object
-      properties:
-        keys:
-          type: array
-          items:
-            type: object
-            properties:
-              kty:
-                type: string
-              use:
-                type: string
-              kid:
-                type: string
-              alg:
-                type: string
-              "n":
-                type: string
-              e:
-                type: string
-    ErrorResponse:
-      type: object
-      properties:
-        detail:
-          type: string
-        code:
-          type: string
-        timestamp:
-          type: string
-          format: date-time
-        request_id:
-          type: string
-    PhoneNumber:
-      type: object
-      properties:
-        number:
-          type: string
-        verified:
-          type: boolean
-          default: false
-        platforms:
-          type: array
-          items:
-            type: string
-            enum:
-              - whatsapp
-              - telegram
-          example:
-            - whatsapp
-    ProfileResponse:
-      type: object
-      properties:
-        user_id:
-          type: string
-          description: Link to the auth user ID
-        name:
-          type: string
-          nullable: true
-        profile_image_url:
-          type: string
-          format: uri
-          nullable: true
-        secondary_phones:
-          type: array
-          items:
-            $ref: "#/components/schemas/PhoneNumber"
-    ProfileUpdate:
-      type: object
-      description: Fields for updating a user profile. All are optional.
-      properties:
-        username:
-          type: string
-          minLength: 3
-          maxLength: 30
-          pattern: ^[a-zA-Z0-9_.-]+$
-          description: A unique username. Can often only be set once or changed infrequently.
-        name:
-          type: string
-          nullable: true
-        profile_image_url:
-          type: string
-          format: uri
-          nullable: true
-        secondary_phones:
-          type: array
-          items:
-            $ref: "#/components/schemas/PhoneNumber"
-          description: Pass the full list of secondary phones. Omitted phones will be removed.
     AdminUserUpdate:
-      type: object
-      description: Fields for an admin to update a user.
       properties:
         roles:
-          type: array
           items:
             type: string
+          type: array
+          nullable: true
+          title: Roles
           example:
             - user
             - editor
         email_verified:
           type: boolean
+          nullable: true
+          title: Email Verified
         phone_verified:
           type: boolean
+          nullable: true
+          title: Phone Verified
         is_suspended:
           type: boolean
-  responses:
-    Unauthorized:
-      description: Invalid or revoked token
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
+          nullable: true
+          title: Is Suspended
+      type: object
+      title: AdminUserUpdate
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LoginRequest:
+      properties:
+        identifier:
+          type: string
+          title: Identifier
+          description: email, username, or verified main phone number
+        password:
+          type: string
+          format: password
+          title: Password
+          writeOnly: true
+        country_code:
+          type: string
+          nullable: true
+          title: Country Code
+          default: '+237'
+      type: object
+      required:
+        - identifier
+        - password
+      title: LoginRequest
+    PhoneNumber:
+      properties:
+        number:
+          type: string
+          nullable: true
+          title: Number
+        verified:
+          type: boolean
+          nullable: true
+          title: Verified
+          default: false
+        platforms:
+          items:
+            $ref: '#/components/schemas/Platform'
+          type: array
+          nullable: true
+          title: Platforms
           example:
-            detail: Invalid credentials
-            code: INVALID_CREDENTIALS
-            timestamp: "2025-11-08T10:23:41.123Z"
-            request_id: req_1a2b3c4d
-    Forbidden:
-      description: Admin privileges required
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            - whatsapp
+      type: object
+      title: PhoneNumber
+    Platform:
+      type: string
+      enum:
+        - whatsapp
+        - telegram
+      title: Platform
+    ProfileCreate:
+      properties:
+        username:
+          type: string
+          nullable: true
+          title: Username
+          description: >-
+            A unique username. Can often only be set once or changed
+            infrequently.
+        name:
+          type: string
+          title: Name
+        profile_image_url:
+          type: string
+          minLength: 1
+          format: uri
+          nullable: true
+          title: Profile Image Url
+        secondary_phones:
+          items:
+            $ref: '#/components/schemas/PhoneNumber'
+          type: array
+          nullable: true
+          title: Secondary Phones
+          description: >-
+            Pass the full list of secondary phones. Omitted phones will be
+            removed.
+      type: object
+      required:
+        - name
+      title: ProfileCreate
+    ProfileResponse:
+      properties:
+        user_id:
+          type: string
+          nullable: true
+          title: User Id
+          description: Link to the auth user ID
+        name:
+          type: string
+          nullable: true
+          title: Name
+        profile_image_url:
+          type: string
+          minLength: 1
+          format: uri
+          nullable: true
+          title: Profile Image Url
+        username:
+          type: string
+          nullable: true
+          title: Username
+        secondary_phones:
+          items:
+            $ref: '#/components/schemas/PhoneNumber'
+          type: array
+          nullable: true
+          title: Secondary Phones
+      type: object
+      title: ProfileResponse
+    ProfileUpdate:
+      properties:
+        username:
+          type: string
+          nullable: true
+          title: Username
+          description: >-
+            A unique username. Can often only be set once or changed
+            infrequently.
+        name:
+          type: string
+          nullable: true
+          title: Name
+        profile_image_url:
+          type: string
+          minLength: 1
+          format: uri
+          nullable: true
+          title: Profile Image Url
+        secondary_phones:
+          items:
+            $ref: '#/components/schemas/PhoneNumber'
+          type: array
+          nullable: true
+          title: Secondary Phones
+          description: >-
+            Pass the full list of secondary phones. Omitted phones will be
+            removed.
+      type: object
+      title: ProfileUpdate
+    PublicKeyResponse:
+      properties:
+        public_key:
+          type: string
+          title: Public Key
+          description: RSA public key in PEM format
+        kid:
+          type: string
+          title: Kid
+          description: Key ID for key rotation
+        algorithm:
+          type: string
+          title: Algorithm
+          description: JWT algorithm used (e.g., RS256)
+      type: object
+      required:
+        - public_key
+        - kid
+        - algorithm
+      title: PublicKeyResponse
+      description: Response schema for public key endpoint
+    SessionInfo:
+      properties:
+        session_id:
+          type: string
+          nullable: true
+          title: Session Id
+        device:
+          type: string
+          nullable: true
+          title: Device
+        ip:
+          type: string
+          nullable: true
+          title: Ip
+        location:
+          type: string
+          nullable: true
+          title: Location
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: Created At
+        last_used:
+          type: string
+          format: date-time
+          nullable: true
+          title: Last Used
+        current:
+          type: boolean
+          nullable: true
+          title: Current
+      type: object
+      title: SessionInfo
+    TokenResponse:
+      properties:
+        access_token:
+          type: string
+          nullable: true
+          title: Access Token
+        token_type:
+          $ref: '#/components/schemas/TokenType'
+          nullable: true
+        expires_in:
+          type: integer
+          nullable: true
+          title: Expires In
+          example: 900
+        user:
+          $ref: '#/components/schemas/UserResponse'
+          nullable: true
+      type: object
+      title: TokenResponse
+    TokenResponseMinimal:
+      properties:
+        access_token:
+          type: string
+          nullable: true
+          title: Access Token
+        token_type:
+          $ref: '#/components/schemas/TokenType'
+          nullable: true
+        expires_in:
+          type: integer
+          nullable: true
+          title: Expires In
+          example: 900
+      type: object
+      title: TokenResponseMinimal
+    TokenType:
+      type: string
+      enum:
+        - bearer
+      title: TokenType
+    UserCreateEmail:
+      properties:
+        password:
+          type: string
+          format: password
+          title: Password
+          description: Must contain uppercase, lowercase, digit, special char
+          writeOnly: true
+        email:
+          type: string
+          format: email
+          title: Email
+      type: object
+      required:
+        - password
+        - email
+      title: UserCreateEmail
+    UserCreatePhone:
+      properties:
+        password:
+          type: string
+          format: password
+          title: Password
+          description: Must contain uppercase, lowercase, digit, special char
+          writeOnly: true
+        phone_number:
+          type: string
+          title: Phone Number
+          description: Main phone number (e.g., E.164 format 672000000)
+        country_code:
+          type: string
+          title: Country Code
+          default: '+237'
+      type: object
+      required:
+        - password
+        - phone_number
+      title: UserCreatePhone
+    UserResponse:
+      properties:
+        user_id:
+          type: string
+          nullable: true
+          title: User Id
+        email:
+          type: string
+          format: email
+          nullable: true
+          title: Email
+        email_verified:
+          type: boolean
+          nullable: true
+          title: Email Verified
+          default: false
+        country_code:
+          type: string
+          nullable: true
+          title: Country Code
+          example: '+237'
+        phone_number:
+          type: string
+          nullable: true
+          title: Phone Number
+        phone_verified:
+          type: boolean
+          nullable: true
+          title: Phone Verified
+          default: false
+        is_suspended:
+          type: boolean
+          nullable: true
+          title: Is Suspended
+          default: false
+        roles:
+          items:
+            type: string
+          type: array
+          nullable: true
+          title: Roles
           example:
-            detail: You do not have permission to perform this action
-            code: FORBIDDEN
-            timestamp: "2025-11-08T11:00:00.000Z"
-            request_id: req_5e6f7a8b
+            - user
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: Created At
+        last_login:
+          type: string
+          format: date-time
+          nullable: true
+          title: Last Login
+        active_sessions:
+          type: integer
+          nullable: true
+          title: Active Sessions
+      type: object
+      title: UserResponse
     ValidationError:
-      description: Validation failed
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    Conflict:
-      description: User already exists
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            detail: Email already registered
-            code: USER_EXISTS
-    TooManyRequests:
-      description: Rate limited
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            detail: Too many attempts
-            code: TOO_MANY_ATTEMPTS
-    InvalidCode:
-      description: Invalid or expired code
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            detail: Invalid or expired verification code
-            code: INVALID_CODE
-    NotFound:
-      description: Resource not found
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            detail: User not found
-            code: NOT_FOUND
-security:
-  - bearerAuth: []
+      properties:
+        loc:
+          items:
+            anyOf:
+              - type: string
+              - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+        - loc
+        - msg
+        - type
+      title: ValidationError
+    VerificationCodeSubmit:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: The 6-digit verification code.
+          example: '123456'
+      type: object
+      required:
+        - code
+      title: VerificationCodeSubmit
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer
