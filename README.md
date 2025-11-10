@@ -72,7 +72,7 @@ app/
 
 1. **Clone and setup**:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/Fonality-code/auth_api
    cd auth
    ```
 

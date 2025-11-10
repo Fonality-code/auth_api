@@ -1,8 +1,28 @@
 version: "3.9"
 
 services:
+  auth-service:
+    build: .
+    image: ivantana/auth-service:latest
+    container_name: auth-service
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGODB_URL=mongodb://root:example@mongodb:27017/auth_db?authSource=admin
+    env_file:
+      - .env
+    depends_on:
+      - mongodb
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
   mongodb:
-    image: mongo
+    image: mongo:7
     container_name: auth-mongo
     restart: always
     ports:
@@ -13,6 +33,12 @@ services:
       MONGO_INITDB_DATABASE: auth_db
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
 volumes:
   mongo-data:
